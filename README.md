@@ -53,8 +53,16 @@ python3 -m pytest test_users.py -v
   - `Network` → `Fetch/XHR` 필터로 검색 API(`search`) 요청의 `Headers(Status 200)` 및 `Preview(JSON 응답)` 대조 확인
   - `Throttling(Offline)` 전환 시 네트워크 끊김 상태에서의 화면 예외 처리 동작 확인
 
+### 2026-12-13 Postman API 검증 & Collection Runner 실습
+- **대상**: JSONPlaceholder (`https://jsonplaceholder.typicode.com/posts`)
+- **확인 내용**:
+  - Postman에서 `QA API Practice` Collection을 만들고 `GET /posts` 요청 실행
+  - URL 끝에 공백이 포함되어 `404 Not Found`가 발생한 원인을 파악하고, 공백 제거 후 `200 OK` 응답 확인
+  - `Tests` 탭에서 `pm.test`로 상태 코드(`200`)와 응답 시간(`1000ms` 미만) 검증 스크립트 작성 → `Test Results (2/2)` 통과
+  - Collection Runner(`Start run`)로 일괄 실행하여 전체 통과 리포트 확인
+
 ## 🗺 학습 계획 (예정)
 
-- **Postman 실습** : Collection 구성, 환경변수(`base_url`) 분리, Tests 탭 검증 스크립트, Collection Runner 일괄 실행 (아직 진행 전)
+- **Postman 심화 실습** : 환경변수(`base_url`) 분리, POST 생성·404 에러 케이스 추가 (예정)
 - **API 테스트 확장** : 요청 Payload·응답 헤더·에러 응답(400/401/500) 검증 케이스 추가
 - **UI 자동화** : Selenium·Playwright 등 웹 자동화는 아직 학습 전이며, 이후 단계로 계획 중
