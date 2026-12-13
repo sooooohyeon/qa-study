@@ -61,8 +61,28 @@ python3 -m pytest test_users.py -v
   - `Tests` 탭에서 `pm.test`로 상태 코드(`200`)와 응답 시간(`1000ms` 미만) 검증 스크립트 작성 → `Test Results (2/2)` 통과
   - Collection Runner(`Start run`)로 일괄 실행하여 전체 통과 리포트 확인
 
+### 2026-12-13 (2차) 카카오 로컬 API 키워드 장소 검색 검증 실습 (Postman)
+- **대상**: 카카오 로컬 API — 키워드 장소 검색 (`GET https://dapi.kakao.com/v2/local/search/keyword.json`)
+- **사전 설정 및 트러블슈팅**:
+  - 카카오 디벨로퍼스에서 앱(`QA-study`) 생성 후 REST API 키 발급 (키 값은 저장소에 기록하지 않음)
+  - 인증 헤더 `Authorization: KakaoAK {REST API 키}` 로 요청
+  - 첫 요청 시 `403 NotAuthorizedError (disabled OPEN_MAP_AND_LOCAL service)` 발생 → 디벨로퍼스 `제품 설정`에서 카카오맵/로컬 서비스 사용 설정을 켜서 해결
+  - `Params` 키를 대문자 `Query`로 넣어 인식되지 않던 것을 소문자 `query`로 교정
+- **검증한 케이스 (Postman `pm.test` 스크립트, 본문 없는 GET이라 `Post-response` 사용)**:
+
+| 케이스 | 요청 | 검증 내용 | 결과 |
+|--------|------|-----------|------|
+| TC-001 (정상) | `query=스타벅스` | 상태 코드 `200` | `Test Results 3/3` PASS |
+| TC-002 (스펙) | `query=스타벅스` | `meta`·`documents` 배열 존재, 각 항목에 `place_name` 필드 존재 | 위와 동일 실행에서 PASS |
+| TC-009 (응답 품질) | `query=스타벅스` | 응답 시간 `3000ms` 미만 | 위와 동일 실행에서 PASS |
+| TC-003 (경계값) | `query=xzxzxzxzxz존재하지않는장소` | 에러가 아닌 `200 OK`, `documents`가 빈 배열(`[]`), `meta.total_count == 0` | `Test Results 2/2` PASS |
+| TC-006 (예외) | `Authorization` 헤더 미포함 | `401 Unauthorized`, 에러 메시지(`AccessDeniedError`) 존재 | `Test Results 2/2` PASS |
+
+- **배운 점**: 결과가 없는 검색은 실패가 아니라 `200` + 빈 배열로 정상 응답하고, 인증 헤더 누락은 `401`로 구분된다는 것을 직접 응답으로 확인했습니다. 403과 401은 화면상 "안 됨"으로 똑같이 보이지만 원인이 각각 서비스 비활성화와 인증 실패로 다르기 때문에, 상태 코드와 에러 메시지를 함께 봐야 원인을 좁힐 수 있었습니다.
+
 ## 🗺 학습 계획 (예정)
 
+- **카카오 로컬 API 나머지 케이스** : TC-004(페이지네이션 `is_end`)·TC-005(`radius` 최대값)·TC-007(빈 키워드)·TC-008(잘못된 좌표)·TC-010(`Content-Type` 헤더) 미진행 — 이후 `kakao-api-test/`(`conftest.py`, `test_search.py`, `test_edge_cases.py`)로 pytest 코드화 예정
 - **Postman 심화 실습** : 환경변수(`base_url`) 분리, POST 생성·404 에러 케이스 추가 (예정)
 - **API 테스트 확장** : 요청 Payload·응답 헤더·에러 응답(400/401/500) 검증 케이스 추가
 - **UI 자동화** : Selenium·Playwright 등 웹 자동화는 아직 학습 전이며, 이후 단계로 계획 중
