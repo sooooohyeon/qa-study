@@ -27,7 +27,7 @@ qa-study/
 - Python 3
 - pytest
 - requests
-- 대상 API : [JSONPlaceholder](https://jsonplaceholder.typicode.com) (연습용 공개 API)
+- 대상 API : [JSONPlaceholder](https://jsonplaceholder.typicode.com) (연습용 공개 API), 토스증권 Open API (`toss-api-test/` — 인증 · 시세 조회)
 
 ## 🧪 테스트 항목 (`test_users.py`)
 
@@ -52,6 +52,9 @@ pip3 install requests pytest
 python3 -m pytest test_users.py -v
 ```
 
+- 특정 테스트만 실행할 때 : `python3 -m pytest test_users.py -v -k "create"`
+- 실행 결과(2026-12-11 기준) : `12 passed`
+
 `toss-api-test/` 는 별도 가상환경과 API 키가 필요합니다.
 
 ```
@@ -62,9 +65,6 @@ pytest -v
 ```
 
 - `.env` 는 `.gitignore` 에 포함되어 커밋되지 않습니다. 실제 키를 저장소에 올리지 않습니다.
-
-- 특정 테스트만 실행할 때 : `python3 -m pytest test_users.py -v -k "create"`
-- 실행 결과(2026-12-11 기준) : `12 passed`
 
 ## 📝 학습 기록
 
