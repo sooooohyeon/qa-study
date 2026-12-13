@@ -6,11 +6,21 @@ QA 엔지니어로 일하면서 테스트 자동화 역량을 쌓기 위해 공�
 
 ```
 qa-study/
-├── README.md       # 학습 기록 및 실행 방법
-└── test_users.py   # JSONPlaceholder 대상 API 자동화 테스트 (pytest + requests)
+├── README.md              # 학습 기록 및 실행 방법
+├── test_users.py          # JSONPlaceholder 대상 API 자동화 테스트 (pytest + requests)
+└── toss-api-test/         # 토스증권 Open API 테스트 프로젝트 (pytest, 8 passed / 1 skipped)
+    ├── conftest.py        # src/ 를 import 경로에 추가
+    ├── config.py          # .env 로딩 (TOSS_CLIENT_ID · TOSS_CLIENT_SECRET)
+    ├── requirements.txt
+    ├── .env.example
+    ├── src/toss_client.py # 토큰 발급 · 시세 조회 클라이언트와 TossApiError
+    └── tests/
+        ├── test_auth.py
+        └── test_prices.py
 ```
 
 - `test_users.py` : 공개 연습용 API(JSONPlaceholder)를 대상으로 작성한 API 자동화 테스트입니다.
+- `toss-api-test/` : 토스증권 Open API(인증 · 시세 조회)를 대상으로 API 계약 준수 여부와 정상 / 경계 / 예외 응답을 검증하는 테스트 프로젝트입니다. 현재 **8 passed / 1 skipped**.
 
 ## 🛠 사용 기술
 
@@ -41,6 +51,17 @@ qa-study/
 pip3 install requests pytest
 python3 -m pytest test_users.py -v
 ```
+
+`toss-api-test/` 는 별도 가상환경과 API 키가 필요합니다.
+
+```
+cd toss-api-test
+pip install -r requirements.txt
+cp .env.example .env      # TOSS_CLIENT_ID, TOSS_CLIENT_SECRET 값 채우기
+pytest -v
+```
+
+- `.env` 는 `.gitignore` 에 포함되어 커밋되지 않습니다. 실제 키를 저장소에 올리지 않습니다.
 
 - 특정 테스트만 실행할 때 : `python3 -m pytest test_users.py -v -k "create"`
 - 실행 결과(2026-12-11 기준) : `12 passed`
@@ -80,9 +101,24 @@ python3 -m pytest test_users.py -v
 
 - **배운 점**: 결과가 없는 검색은 실패가 아니라 `200` + 빈 배열로 정상 응답하고, 인증 헤더 누락은 `401`로 구분된다는 것을 직접 응답으로 확인했습니다. 403과 401은 화면상 "안 됨"으로 똑같이 보이지만 원인이 각각 서비스 비활성화와 인증 실패로 다르기 때문에, 상태 코드와 에러 메시지를 함께 봐야 원인을 좁힐 수 있었습니다.
 
+### 2026-12-13 (3차) 토스증권 Open API 테스트 프로젝트 (`toss-api-test/`)
+- **대상**: 토스증권 Open API — `POST /oauth2/token`(OAuth 2.0 Client Credentials Grant), `GET /api/v1/prices`
+- **구조**: `src/toss_client.py` 에 토큰 발급 · 시세 조회 함수와 `TossApiError` 를 두고, `tests/test_auth.py` · `tests/test_prices.py` 에서 검증
+- **결과**: **8 passed / 1 skipped** (잘못된 키 실패 케이스는 실제 실패 응답 형태를 확인한 뒤 활성화 예정으로 `skip`)
+
+| 테스트 파일 | 검증 내용 |
+|---|---|
+| `test_auth.py` | `access_token` 비어있지 않음 · `expires_in` 양의 정수 · (skip) 잘못된 키로 인증 실패 |
+| `test_prices.py` | 삼성전자(005930) 단건 조회 · 삼성전자 + SK하이닉스(000660) 복수 조회 · `symbols` 형식 위반(`삼성` · `@#$` · 빈 문자열) 400 · 형식 유효 · 미존재 심볼(`"A"*100`)은 `200` + 빈 배열 |
+
+- **경계값 관찰**: 이 API는 입력 형식이 정규식(`^[A-Za-z0-9.,\-]+$`)을 어기면 `400 (invalid-request)`, 형식은 맞지만 실존하지 않는 종목이면 `200` + `{"result": []}` 로 "잘못된 요청"과 "결과 없음"을 명확히 구분합니다.
+- **범위 제외**: 주문(매수 · 매도) API는 실거래로 이어질 수 있어 테스트 범위에서 의도적으로 제외했습니다. 조회성 API(인증 · 시세)만 대상입니다.
+- **보안**: API 키는 코드에 하드코딩하지 않고 `.env` 로 분리하고 `.env.example` 만 저장소에 두었습니다.
+
 ## 🗺 학습 계획 (예정)
 
 - **카카오 로컬 API 나머지 케이스** : TC-004(페이지네이션 `is_end`)·TC-005(`radius` 최대값)·TC-007(빈 키워드)·TC-008(잘못된 좌표)·TC-010(`Content-Type` 헤더) 미진행 — 이후 `kakao-api-test/`(`conftest.py`, `test_search.py`, `test_edge_cases.py`)로 pytest 코드화 예정
 - **Postman 심화 실습** : 환경변수(`base_url`) 분리, POST 생성·404 에러 케이스 추가 (예정)
+- **`toss-api-test/` 확장** : `skip` 상태인 잘못된 키 인증 실패 테스트 활성화, 호가 · 캔들 조회 테스트 추가 예정
 - **API 테스트 확장** : 요청 Payload·응답 헤더·에러 응답(400/401/500) 검증 케이스 추가
 - **UI 자동화** : Selenium·Playwright 등 웹 자동화는 아직 학습 전이며, 이후 단계로 계획 중
