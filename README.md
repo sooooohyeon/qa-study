@@ -8,6 +8,12 @@ QA 엔지니어로 일하면서 테스트 자동화 역량을 쌓기 위해 공�
 qa-study/
 ├── README.md              # 학습 기록 및 실행 방법
 ├── test_users.py          # JSONPlaceholder 대상 API 자동화 테스트 (pytest + requests)
+├── kakao-api-test/        # 카카오 로컬 API 테스트 프로젝트 (pytest, 8 passed)
+│   ├── conftest.py        # .env 로딩 + base_url · headers 공통 fixture
+│   ├── test_search.py     # 정상 · 경계값 케이스 (TC-001 ~ TC-006)
+│   ├── test_edge_cases.py # 예외 · 응답 품질 케이스 (TC-007 ~ TC-010)
+│   ├── requirements.txt
+│   └── .env.example
 └── toss-api-test/         # 토스증권 Open API 테스트 프로젝트 (pytest, 8 passed / 1 skipped)
     ├── conftest.py        # src/ 를 import 경로에 추가
     ├── config.py          # .env 로딩 (TOSS_CLIENT_ID · TOSS_CLIENT_SECRET)
@@ -20,6 +26,7 @@ qa-study/
 ```
 
 - `test_users.py` : 공개 연습용 API(JSONPlaceholder)를 대상으로 작성한 API 자동화 테스트입니다.
+- `kakao-api-test/` : 카카오 로컬 API(키워드 장소 검색)를 대상으로 정상 · 경계값 · 예외 · 응답 품질 8개 케이스를 검증하는 테스트 프로젝트입니다. 현재 **8 passed**. REST API 키는 `.env`로 분리합니다.
 - `toss-api-test/` : 토스증권 Open API(인증 · 시세 조회)를 대상으로 API 계약 준수 여부와 정상 / 경계 / 예외 응답을 검증하는 테스트 프로젝트입니다. 현재 **8 passed / 1 skipped**.
 
 ## 🛠 사용 기술
@@ -27,7 +34,7 @@ qa-study/
 - Python 3
 - pytest
 - requests
-- 대상 API : [JSONPlaceholder](https://jsonplaceholder.typicode.com) (연습용 공개 API), 토스증권 Open API (`toss-api-test/` — 인증 · 시세 조회)
+- 대상 API : [JSONPlaceholder](https://jsonplaceholder.typicode.com) (연습용 공개 API), 카카오 로컬 API (`kakao-api-test/` — 키워드 장소 검색), 토스증권 Open API (`toss-api-test/` — 인증 · 시세 조회)
 
 ## 🧪 테스트 항목 (`test_users.py`)
 
@@ -54,6 +61,17 @@ python3 -m pytest test_users.py -v
 
 - 특정 테스트만 실행할 때 : `python3 -m pytest test_users.py -v -k "create"`
 - 실행 결과(2026-12-11 기준) : `12 passed`
+
+`kakao-api-test/` 는 API 키가 필요합니다.
+
+```
+cd kakao-api-test
+pip install -r requirements.txt
+cp .env.example .env      # KAKAO_REST_API_KEY 값 채우기
+python3 -m pytest -v
+```
+
+- 실행 결과(2026-12-17) : `8 passed`
 
 `toss-api-test/` 는 별도 가상환경과 API 키가 필요합니다.
 
@@ -115,9 +133,28 @@ pytest -v
 - **범위 제외**: 주문(매수 · 매도) API는 실거래로 이어질 수 있어 테스트 범위에서 의도적으로 제외했습니다. 조회성 API(인증 · 시세)만 대상입니다.
 - **보안**: API 키는 코드에 하드코딩하지 않고 `.env` 로 분리하고 `.env.example` 만 저장소에 두었습니다.
 
+### 2026-12-17 카카오 로컬 API pytest 자동화 (`kakao-api-test/`)
+- **대상**: 카카오 로컬 API — 키워드 장소 검색 (`GET https://dapi.kakao.com/v2/local/search/keyword.json`)
+- **구조**: `conftest.py` 에 `base_url` · `headers` 공통 fixture(`scope="session"`)와 `.env` 로드를 두고, `test_search.py`(TC-001 ~ 006) · `test_edge_cases.py`(TC-007 ~ 010) 에서 검증
+- **결과**: **8 passed, 1 warning in 1.00s** (macOS · Python 3.9.6 · pytest 8.4.2, warning은 macOS LibreSSL 관련 `NotOpenSSLWarning`)
+
+| 케이스 | 검증 내용 | 기대 상태 코드 |
+|---|---|---|
+| TC-001 | 유효 키워드(`강남역 맛집`) 검색 시 `documents` 비어있지 않고 `place_name` 필드 존재 | 200 |
+| TC-002 · 004 | 카페 카테고리(`CE7`) + 반경 `1000m` 조건 검색 시 모든 항목의 `category_group_code`가 `CE7`, `distance` 1000 이하 | 200 |
+| TC-005 | `page=1` · `size=5` 요청 시 결과 5건 이하, `meta`에 `is_end` 존재 | 200 |
+| TC-006 | 결과 없는 키워드 검색 시 `documents: []`, `meta.total_count == 0` | 200 |
+| TC-007 | 필수 파라미터 `query` 누락(`params={}`) | 400 |
+| TC-008 | 좌표에 숫자가 아닌 값(`x="invalid"`, `y="invalid"`) | 400 |
+| TC-009 | 잘못된 REST API 키(`KakaoAK invalid_key_12345`) | 401 |
+| TC-010 | 정상 응답 `Content-Type` 에 `application/json` 포함 | 200 |
+
+- **배운 점**: 설계 단계에서는 `query=""`(빈 문자열)이면 `400`이 올 것으로 예상했지만, 실제로는 `query=""`가 `200 OK`(빈 결과)로 처리되고 `query` 파라미터 자체가 빠진 요청(`params={}`)에서 `400`이 반환됐습니다. 테스트가 실패했을 때 코드를 고치기 전에 **스펙에 대한 가정이 틀렸는지 먼저 확인**하고, TC-007을 "필수 파라미터 누락" 케이스로 다시 정의해 검증했습니다. 카테고리·반경 조건은 한 번의 요청으로 함께 검증(TC-002 · 004)하고, 성공 응답도 상태 코드만이 아니라 응답 데이터에 조건이 실제 반영됐는지 항목 단위로 확인했습니다.
+- **보안**: REST API 키는 코드에 하드코딩하지 않고 `.env` 로 분리했으며, 저장소에는 키 이름만 담은 `.env.example` 만 두고 `.env` 는 `.gitignore` 로 제외했습니다.
+
 ## 🗺 학습 계획 (예정)
 
-- **카카오 로컬 API 나머지 케이스** : TC-004(페이지네이션 `is_end`)·TC-005(`radius` 최대값)·TC-007(빈 키워드)·TC-008(잘못된 좌표)·TC-010(`Content-Type` 헤더) 미진행 — 이후 `kakao-api-test/`(`conftest.py`, `test_search.py`, `test_edge_cases.py`)로 pytest 코드화 예정
+- **카카오 로컬 API 확장** : `kakao-api-test/` 8개 케이스 자동화 완료(2026-12-17, 8 passed). 이후 반경 최대값(20000m) 경계값, 응답 시간 측정, 실패 응답 본문 필드 검증 케이스 추가 예정
 - **Postman 심화 실습** : 환경변수(`base_url`) 분리, POST 생성·404 에러 케이스 추가 (예정)
 - **`toss-api-test/` 확장** : `skip` 상태인 잘못된 키 인증 실패 테스트 활성화, 호가 · 캔들 조회 테스트 추가 예정
 - **API 테스트 확장** : 요청 Payload·응답 헤더·에러 응답(400/401/500) 검증 케이스 추가
